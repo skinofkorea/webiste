@@ -86,6 +86,10 @@ const HomePage: React.FC = () => {
   const discoveryCarousel = useRef<HTMLDivElement>(null);
   const heroCarouselRef = useRef<HTMLDivElement>(null);
   const heroInteractionRef = useRef<number>(0);
+  const brandMarqueeRef = useRef<HTMLDivElement>(null);
+  const brandPauseUntilRef = useRef<number>(0);
+  const isBrandHoveringRef = useRef<boolean>(false);
+  const isBrandTouchingRef = useRef<boolean>(false);
   const heroSlides = [
     { src: '/images/home-hero/l1.webp', alt: 'Skin of Korea - Authentic Korean Skincare Glow' },
     { src: '/images/home-hero/l2.webp', alt: 'Skin of Korea - Black Friday Korean Skincare Glow Sale' },
@@ -295,6 +299,53 @@ const HomePage: React.FC = () => {
     const firstCard = carousel.querySelector<HTMLElement>('[data-discovery-card]');
     const distance = firstCard ? firstCard.offsetWidth + 20 : carousel.clientWidth * 0.8;
     carousel.scrollBy({ left: direction === 'left' ? -distance : distance, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const container = brandMarqueeRef.current;
+    if (!container || marqueeBrands.length === 0) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let carry = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(now - lastTime, 64);
+      lastTime = now;
+
+      if (!isBrandHoveringRef.current && !isBrandTouchingRef.current && Date.now() > brandPauseUntilRef.current) {
+        const halfWidth = container.scrollWidth / 2;
+        if (halfWidth > 0) {
+          carry += (dt / 1000) * 32; // ~32px/sec gentle auto-scroll
+          if (carry >= 1) {
+            const step = Math.floor(carry);
+            carry -= step;
+            container.scrollLeft += step;
+            if (container.scrollLeft >= halfWidth) {
+              container.scrollLeft -= halfWidth;
+            }
+          }
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [marqueeBrands.length]);
+
+  const scrollBrands = (direction: 'left' | 'right') => {
+    const container = brandMarqueeRef.current;
+    if (!container) return;
+    brandPauseUntilRef.current = Date.now() + 3000;
+    const halfWidth = container.scrollWidth / 2;
+    const distance = Math.max(240, container.clientWidth * 0.55);
+    if (direction === 'left' && container.scrollLeft < distance && halfWidth > 0) {
+      container.scrollLeft += halfWidth;
+    }
+    container.scrollBy({ left: direction === 'left' ? -distance : distance, behavior: 'smooth' });
   };
 
   usePageSEO({
@@ -551,22 +602,66 @@ const HomePage: React.FC = () => {
         <div aria-hidden="true" className="brand-showcase-glow brand-showcase-glow-one" />
         <div aria-hidden="true" className="brand-showcase-glow brand-showcase-glow-two" />
         <div className="relative z-10">
-          <div className="mx-auto mb-5 max-w-7xl px-4 sm:mb-6 sm:px-6 lg:px-8">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-amber-800 sm:text-xs">
-              Authentic Korean Skincare
-            </p>
-            <h2 className="mt-1 text-2xl font-medium leading-tight text-neutral-950 sm:text-3xl">
-              Shop by <span className="italic text-[#8b451f]">brand</span>
-            </h2>
+          <div className="mx-auto mb-5 flex max-w-7xl items-end justify-between gap-4 px-4 sm:mb-6 sm:px-6 lg:px-8">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-amber-800 sm:text-xs">
+                Authentic Korean Skincare
+              </p>
+              <h2 className="mt-1 text-2xl font-medium leading-tight text-neutral-950 sm:text-3xl">
+                Shop by <span className="italic text-[#8b451f]">brand</span>
+              </h2>
+            </div>
+            <div className="hidden shrink-0 items-center gap-2 sm:flex">
+              <button
+                type="button"
+                aria-label="Previous brands"
+                onClick={() => scrollBrands('left')}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-900 shadow-xs transition hover:border-neutral-950 hover:bg-neutral-950 hover:text-white"
+              >
+                <FaChevronLeft aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next brands"
+                onClick={() => scrollBrands('right')}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-900 shadow-xs transition hover:border-neutral-950 hover:bg-neutral-950 hover:text-white"
+              >
+                <FaChevronRight aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <div className="brand-marquee" aria-label="Brands moving right to left">
-            <div
-              className="brand-marquee-track brand-marquee-track-left"
-              style={{
-                animationDuration: `${Math.max(65, marqueeBrands.length * 5.5)}s`,
-              }}
-            >
+          <div
+            ref={brandMarqueeRef}
+            className="brand-marquee"
+            aria-label="Shop by brand carousel"
+            onMouseEnter={() => {
+              isBrandHoveringRef.current = true;
+            }}
+            onMouseLeave={() => {
+              isBrandHoveringRef.current = false;
+            }}
+            onTouchStart={() => {
+              isBrandTouchingRef.current = true;
+              brandPauseUntilRef.current = Date.now() + 3000;
+            }}
+            onTouchEnd={() => {
+              isBrandTouchingRef.current = false;
+              brandPauseUntilRef.current = Date.now() + 2500;
+            }}
+            onWheel={() => {
+              brandPauseUntilRef.current = Date.now() + 2500;
+            }}
+            onScroll={() => {
+              const container = brandMarqueeRef.current;
+              if (!container) return;
+              const halfWidth = container.scrollWidth / 2;
+              if (halfWidth > 0 && container.scrollLeft >= halfWidth) {
+                container.scrollLeft -= halfWidth;
+              }
+            }}
+          >
+            <div className="brand-marquee-track brand-marquee-track-left">
               {[false, true].map((isDuplicate) => (
                 <div key={String(isDuplicate)} className="brand-marquee-group" aria-hidden={isDuplicate || undefined}>
                   {marqueeBrands.map((brand, idx) => (

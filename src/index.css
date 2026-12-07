@@ -200,11 +200,18 @@ h6,
 }
 
 .brand-marquee {
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   width: 100%;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.brand-marquee::-webkit-scrollbar {
+  display: none;
 }
 
 .brand-marquee-track {
@@ -401,7 +408,7 @@ h6,
 }
 
 .brand-marquee-track-left {
-  animation: marquee var(--brand-marquee-duration, 75s) linear infinite;
+  /* Auto-scroll handled via scrollLeft in JS so manual swipe/scroll works seamlessly */
 }
 
 @keyframes brandMarqueeRight {
