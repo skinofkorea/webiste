@@ -37,6 +37,8 @@ const Cart: React.FC = () => {
   };
 
   const handleDecrement = (productId: string) => {
+    const item = cartItems.find((entry) => entry.productId === productId);
+    if (!item || item.quantity <= 1) return;
     dispatch(decrementCartItem(productId));
   };
 
@@ -144,8 +146,11 @@ const Cart: React.FC = () => {
                         <span className="text-xs text-neutral-500 font-medium">Quantity:</span>
                         <div className="flex items-center gap-2 bg-white border border-neutral-200 rounded-lg px-2.5 py-1">
                           <button
+                            type="button"
                             onClick={() => handleDecrement(item.productId)}
-                            className="w-6 h-6 rounded-md bg-neutral-100 text-neutral-800 font-bold text-xs flex items-center justify-center hover:bg-neutral-200"
+                            disabled={item.quantity <= 1}
+                            aria-label="Decrease quantity"
+                            className="w-6 h-6 rounded-md bg-neutral-100 text-neutral-800 font-bold text-xs flex items-center justify-center hover:bg-neutral-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-neutral-100"
                           >
                             −
                           </button>
@@ -197,8 +202,11 @@ const Cart: React.FC = () => {
                           <td className="p-4">
                             <div className="flex items-center space-x-2 bg-neutral-50 border border-neutral-200 rounded-lg px-2 py-1 w-max">
                               <button
+                                type="button"
                                 onClick={() => handleDecrement(item.productId)}
-                                className="w-6 h-6 rounded-md bg-white text-neutral-800 font-bold text-xs flex items-center justify-center border border-neutral-200 hover:bg-neutral-100"
+                                disabled={item.quantity <= 1}
+                                aria-label="Decrease quantity"
+                                className="w-6 h-6 rounded-md bg-white text-neutral-800 font-bold text-xs flex items-center justify-center border border-neutral-200 hover:bg-neutral-100 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white"
                               >
                                 −
                               </button>
