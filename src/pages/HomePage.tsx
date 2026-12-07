@@ -84,12 +84,15 @@ const HomePage: React.FC = () => {
   const [activeDiscoveryTab, setActiveDiscoveryTab] = useState('steals');
   const [activeDiscoveryHeadline, setActiveDiscoveryHeadline] = useState(0);
   const discoveryCarousel = useRef<HTMLDivElement>(null);
+  const categoryCarouselRef = useRef<HTMLDivElement>(null);
   const heroCarouselRef = useRef<HTMLDivElement>(null);
   const heroInteractionRef = useRef<number>(0);
   const brandMarqueeRef = useRef<HTMLDivElement>(null);
   const brandPauseUntilRef = useRef<number>(0);
   const isBrandHoveringRef = useRef<boolean>(false);
   const isBrandTouchingRef = useRef<boolean>(false);
+  const [categoryScroll, setCategoryScroll] = useState({ ratio: 0.45, offset: 0, scrollable: true });
+  const [discoveryScroll, setDiscoveryScroll] = useState({ ratio: 0.35, offset: 0, scrollable: true });
   const heroSlides = [
     { src: '/images/home-hero/l1.webp', alt: 'Skin of Korea - Authentic Korean Skincare Glow' },
     { src: '/images/home-hero/l2.webp', alt: 'Skin of Korea - Black Friday Korean Skincare Glow Sale' },
@@ -293,6 +296,31 @@ const HomePage: React.FC = () => {
   }, []);
 
 
+  const updateScrollIndicator = (
+    el: HTMLDivElement | null,
+    setter: React.Dispatch<React.SetStateAction<{ ratio: number; offset: number; scrollable: boolean }>>
+  ) => {
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    if (scrollWidth <= clientWidth + 2) {
+      setter({ ratio: 1, offset: 0, scrollable: false });
+      return;
+    }
+    const ratio = Math.max(0.18, Math.min(1, clientWidth / scrollWidth));
+    const maxScroll = scrollWidth - clientWidth;
+    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, scrollLeft / maxScroll)) : 0;
+    const offset = progress * (1 - ratio) * 100;
+    setter({ ratio, offset, scrollable: true });
+  };
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      updateScrollIndicator(categoryCarouselRef.current, setCategoryScroll);
+      updateScrollIndicator(discoveryCarousel.current, setDiscoveryScroll);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [categories.length, discoveryProducts.length, activeDiscoveryTab]);
+
   const scrollDiscovery = (direction: 'left' | 'right') => {
     const carousel = discoveryCarousel.current;
     if (!carousel) return;
@@ -432,7 +460,11 @@ const HomePage: React.FC = () => {
           </div>
           {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : (
             <>
-              <div className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:gap-5">
+              <div
+                ref={categoryCarouselRef}
+                onScroll={() => updateScrollIndicator(categoryCarouselRef.current, setCategoryScroll)}
+                className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:gap-5"
+              >
                 {categories.map((category) => (
                   <Link
                     key={category.name}
@@ -448,10 +480,19 @@ const HomePage: React.FC = () => {
                   </Link>
                 ))}
               </div>
-              <div className="mt-1 flex items-center justify-end gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-800 sm:hidden">
-                <span>Swipe to explore</span>
-                <FaArrowRight aria-hidden="true" />
-              </div>
+              {categoryScroll.scrollable && (
+                <div aria-hidden="true" className="mt-2 sm:hidden">
+                  <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-amber-200/70">
+                    <div
+                      className="absolute top-0 h-full rounded-full bg-amber-800/75 transition-[left,width] duration-75"
+                      style={{
+                        width: `${categoryScroll.ratio * 100}%`,
+                        left: `${categoryScroll.offset}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -546,6 +587,7 @@ const HomePage: React.FC = () => {
           <div
             id="discover-products"
             ref={discoveryCarousel}
+            onScroll={() => updateScrollIndicator(discoveryCarousel.current, setDiscoveryScroll)}
             role="tabpanel"
             aria-labelledby={`discover-tab-${activeDiscoveryTab}`}
             className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 sm:gap-5"
@@ -591,10 +633,19 @@ const HomePage: React.FC = () => {
               <p className="w-full py-10 text-center text-sm text-neutral-600">More picks are on the way. Explore all products in the meantime.</p>
             )}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500 sm:hidden">
-            <span>{discoveryProducts.length} products</span>
-            <span className="inline-flex items-center gap-2 text-amber-800">Swipe to explore <FaArrowRight aria-hidden="true" /></span>
-          </div>
+          {discoveryScroll.scrollable && (
+            <div aria-hidden="true" className="mt-2 sm:hidden">
+              <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-amber-200/70">
+                <div
+                  className="absolute top-0 h-full rounded-full bg-amber-800/75 transition-[left,width] duration-75"
+                  style={{
+                    width: `${discoveryScroll.ratio * 100}%`,
+                    left: `${discoveryScroll.offset}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
