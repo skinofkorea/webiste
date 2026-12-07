@@ -317,12 +317,12 @@ const CheckoutForm: React.FC = () => {
       if (cardFieldRef.current && typeof cardFieldRef.current.destroy === 'function') {
         try {
           cardFieldRef.current.destroy();
-        } catch {}
+        } catch { }
       }
       if (paymentRequestRef.current && typeof paymentRequestRef.current.destroy === 'function') {
         try {
           paymentRequestRef.current.destroy();
-        } catch {}
+        } catch { }
       }
     };
   }, [orderInfo]);
@@ -357,7 +357,7 @@ const CheckoutForm: React.FC = () => {
         localStorage.removeItem('pendingRevolutOrderId');
         // Store the user_uid returned by API (may be a UUID from silent guest sign-up)
         localStorage.setItem('guestUserId', userId);
-      } catch {}
+      } catch { }
       dispatch(resetCart());
       window.location.href = `/order/${orderId}?payment=success`;
     };
