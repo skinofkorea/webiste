@@ -131,7 +131,7 @@ const Cart: React.FC = () => {
                           <Link to={item.productId.startsWith('demo-') ? '/products' : productPath(item.productId)}>
                             <h3 className="font-semibold text-sm text-[#111111] truncate">{item.name}</h3>
                           </Link>
-                          <p className="text-xs text-neutral-500">{formatStorePrice(item.price, item.currency || 'GBP')} per unit</p>
+                          <p className="text-xs text-neutral-500">{formatStorePrice(item.price, item.currency || 'GBP')}</p>
                           <p className="text-xs font-semibold text-neutral-900 mt-0.5">Subtotal: {formatStorePrice(item.price * item.quantity, item.currency || 'GBP')}</p>
                         </div>
                         <button
