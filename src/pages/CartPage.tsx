@@ -20,6 +20,7 @@ const Cart: React.FC = () => {
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { user } = useSelector((state: RootState) => state.user);
   const { cartItems, subTotal, total, discount, shippingCharges, shippingInfo } = useSelector((state: RootState) => state.cart);
   const hasLegacyCurrency = cartItems.some((item) => item.currency && item.currency !== 'GBP');
 
@@ -319,7 +320,7 @@ const Cart: React.FC = () => {
                 <button
                   onClick={() => {
                     dispatch(saveShippingInfo({ ...shippingInfo, couponCode: appliedCoupon || undefined }));
-                    navigate('/shipping');
+                    navigate(user ? '/shipping' : '/checkout-auth');
                   }}
                   disabled={hasLegacyCurrency}
                   className="w-full bg-black hover:bg-neutral-800 text-white font-medium py-3.5 px-4 rounded-lg text-xs uppercase tracking-widest transition-colors shadow-xs text-center block mt-4 disabled:cursor-not-allowed disabled:opacity-50"

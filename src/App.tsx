@@ -14,6 +14,7 @@ const ProductPage = lazy(() => import('./pages/ProductPage'));
 const ContentPage = lazy(() => import('./pages/ContentPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
 const CheckoutForm = lazy(() => import('./components/CheckoutForm'));
+const CheckoutAuth = lazy(() => import('./pages/CheckoutAuth'));
 const Shipping = lazy(() => import('./pages/Shipping'));
 
 // Lazy load admin components
@@ -78,6 +79,7 @@ const App: React.FC = () => {
                                 <Route path="/order/:id" element={<OrderDetails />} />
                             </Route>
 
+                            <Route path="checkout-auth" element={<CheckoutAuth />} />
                             <Route path="shipping" element={<Shipping />} />
                             <Route path="checkout" element={<CheckoutForm />} />
 

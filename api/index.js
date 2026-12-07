@@ -2573,6 +2573,191 @@ export default async function handler(req, res) {
       });
     }
 
+    // ─── AUTH: Customer Register (Supabase Auth + users table) ───
+    if (url.includes('/api/v1/auth/customer/register') && req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+      const cleanName = String(body.name || '').trim();
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+
+      if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid name and email address.' });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+
+      const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
+        email: cleanEmail,
+        password,
+        email_confirm: true,
+        user_metadata: { name: cleanName },
+      });
+
+      if (authErr) {
+        const msg = authErr.message || 'Could not create account.';
+        const isDuplicate = /already|exists|registered/i.test(msg);
+        return res.status(isDuplicate ? 409 : 400).json({
+          success: false,
+          message: isDuplicate
+            ? 'An account with this email already exists. Please sign in instead.'
+            : msg,
+        });
+      }
+
+      const authUser = authData.user;
+
+      // Sync with public.users table (upgrade guest row if one exists with this email)
+      const { data: existingRow } = await supabase
+        .from('users')
+        .select('*')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      let profileRow = existingRow;
+      if (existingRow) {
+        const { data: updated } = await supabase
+          .from('users')
+          .update({
+            uid: authUser.id,
+            name: cleanName,
+            provider: 'email',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', existingRow.id)
+          .select('*')
+          .maybeSingle();
+        if (updated) profileRow = updated;
+      } else {
+        const { data: inserted } = await supabase
+          .from('users')
+          .insert({
+            uid: authUser.id,
+            email: cleanEmail,
+            name: cleanName,
+            provider: 'email',
+            role: 'user',
+          })
+          .select('*')
+          .maybeSingle();
+        if (inserted) profileRow = inserted;
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: 'Account created successfully',
+        user: {
+          _id: profileRow?.id || authUser.id,
+          id: profileRow?.id || authUser.id,
+          uid: authUser.id,
+          email: cleanEmail,
+          name: profileRow?.name || cleanName,
+          displayName: profileRow?.name || cleanName,
+          photoURL: profileRow?.photo_url || '',
+          role: profileRow?.role || 'user',
+          provider: 'email',
+        },
+      });
+    }
+
+    // ─── AUTH: Customer Login (Supabase Auth + last shipping info) ───
+    if (url.includes('/api/v1/auth/customer/login') && req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password) {
+        return res.status(400).json({ success: false, message: 'Please enter your email address and password.' });
+      }
+
+      const authClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: signInData, error: signInErr } = await authClient.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+
+      if (signInErr || !signInData?.user) {
+        return res.status(401).json({
+          success: false,
+          message: 'Incorrect email address or password. Please try again.',
+        });
+      }
+
+      const authUser = signInData.user;
+      const metaName = authUser.user_metadata?.name || cleanEmail.split('@')[0];
+
+      let { data: profileRow } = await supabase
+        .from('users')
+        .select('*')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (!profileRow) {
+        const { data: inserted } = await supabase
+          .from('users')
+          .insert({
+            uid: authUser.id,
+            email: cleanEmail,
+            name: metaName,
+            provider: 'email',
+            role: 'user',
+          })
+          .select('*')
+          .maybeSingle();
+        profileRow = inserted;
+      }
+
+      // Fetch most recent order to optionally prefill delivery details
+      let lastShippingInfo = null;
+      try {
+        const { data: recentOrders } = await supabase
+          .from('orders')
+          .select('shipping_info')
+          .filter('shipping_info->>email', 'ilike', cleanEmail)
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (recentOrders && recentOrders[0]?.shipping_info) {
+          const s = typeof recentOrders[0].shipping_info === 'string'
+            ? JSON.parse(recentOrders[0].shipping_info)
+            : recentOrders[0].shipping_info;
+          if (s?.address && s?.pinCode) {
+            lastShippingInfo = {
+              name: s.name || profileRow?.name || metaName,
+              email: s.email || cleanEmail,
+              phone: s.phone || '',
+              address: s.address || '',
+              landmark: s.landmark || '',
+              city: s.city || '',
+              state: s.state || '',
+              country: s.country || 'United Kingdom',
+              pinCode: s.pinCode || '',
+            };
+          }
+        }
+      } catch {}
+
+      return res.status(200).json({
+        success: true,
+        message: 'Signed in successfully',
+        user: {
+          _id: profileRow?.id || authUser.id,
+          id: profileRow?.id || authUser.id,
+          uid: authUser.id,
+          email: cleanEmail,
+          name: profileRow?.name || metaName,
+          displayName: profileRow?.name || metaName,
+          photoURL: profileRow?.photo_url || '',
+          role: profileRow?.role || 'user',
+          provider: 'email',
+        },
+        lastShippingInfo,
+      });
+    }
+
 
 
     // ============================================

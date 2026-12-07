@@ -30,6 +30,7 @@ const CheckoutForm: React.FC = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
+  const { user } = useSelector((state: RootState) => state.user);
   const {
     shippingInfo,
     cartItems,
@@ -327,7 +328,7 @@ const CheckoutForm: React.FC = () => {
 
   const saveOrderToDatabase = async (revolutOrderId: string, paymentMethod = 'revolut') => {
     setIsProcessing(true);
-    const guestUserId = 'guest_' + (shippingInfo.phone || Date.now());
+    const guestUserId = user?._id || user?.uid || ('guest_' + (shippingInfo.phone || Date.now()));
 
     const orderData: NewOrderRequest = {
       shippingCharges: effectiveShipping,
