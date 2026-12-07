@@ -33,18 +33,15 @@ const CheckoutForm: React.FC = () => {
   const {
     shippingInfo,
     cartItems,
-    subTotal,
     discount,
-    shippingCharges,
-    total,
   } = useSelector((state: RootState) => state.cart);
 
-  // Synchronously compute fallback totals from cartItems so totals are never 0 on mount or page refresh
-  const fallbackTotals = useMemo(() => computeCartTotals(cartItems, discount), [cartItems, discount]);
-  const effectiveSubTotal = subTotal > 0 ? subTotal : fallbackTotals.subTotal;
-  const effectiveShipping = shippingCharges > 0 || effectiveSubTotal >= 35 ? shippingCharges : fallbackTotals.shippingCharges;
-  const effectiveDiscount = discount > 0 ? discount : fallbackTotals.discount;
-  const effectiveTotal = total > 0 ? total : fallbackTotals.total;
+  // Always compute totals from cartItems — never rely on Redux state which may be 0 on mount/refresh
+  const computedTotals = useMemo(() => computeCartTotals(cartItems, discount), [cartItems, discount]);
+  const effectiveSubTotal = computedTotals.subTotal;
+  const effectiveShipping = computedTotals.shippingCharges;
+  const effectiveDiscount = computedTotals.discount;
+  const effectiveTotal = computedTotals.total;
 
   const [newOrder] = useNewOrderMutation();
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -349,6 +346,20 @@ const CheckoutForm: React.FC = () => {
       userId: guestUserId,
     };
 
+    const clearCartAndRedirect = (orderId: string, userId: string) => {
+      // Clear cart from localStorage BEFORE redirect so the page reload sees empty cart
+      try {
+        localStorage.removeItem('cartItems');
+        localStorage.removeItem('cartDiscount');
+        localStorage.removeItem('pendingCheckout');
+        localStorage.removeItem('pendingRevolutOrderId');
+        // Store the user_uid returned by API (may be a UUID from silent guest sign-up)
+        localStorage.setItem('guestUserId', userId);
+      } catch {}
+      dispatch(resetCart());
+      window.location.href = `/order/${orderId}?payment=success`;
+    };
+
     try {
       const res = await fetch('/api/v1/orders/complete-revolut', {
         method: 'POST',
@@ -361,28 +372,17 @@ const CheckoutForm: React.FC = () => {
       }
 
       const createdOrderId = data?.order?.id || data?.order?._id || `ord_${Date.now()}`;
-      try {
-        localStorage.setItem('guestUserId', guestUserId);
-        localStorage.removeItem('pendingCheckout');
-        localStorage.removeItem('pendingRevolutOrderId');
-      } catch {}
-
-      dispatch(resetCart());
-      window.location.href = `/order/${createdOrderId}?payment=success`;
+      // Use the user_uid from server response (may be UUID), fallback to local guestUserId
+      const resolvedUserId = data?.order?.user || data?.order?.user_uid || guestUserId;
+      clearCartAndRedirect(createdOrderId, resolvedUserId);
     } catch (err: unknown) {
       console.warn('complete-revolut fallback to newOrder:', err);
       try {
         const orderRes = await newOrder(orderData).unwrap();
-        const createdOrderId = orderRes?.order?.id || orderRes?.order?._id || `ord_${Date.now()}`;
-
-        try {
-          localStorage.setItem('guestUserId', guestUserId);
-          localStorage.removeItem('pendingCheckout');
-          localStorage.removeItem('pendingRevolutOrderId');
-        } catch {}
-        dispatch(resetCart());
-
-        window.location.href = `/order/${createdOrderId}?payment=success`;
+        const orderRecord = orderRes?.order as { id?: string; _id?: string; user?: string; user_uid?: string } | undefined;
+        const createdOrderId = orderRecord?.id || orderRecord?._id || `ord_${Date.now()}`;
+        const resolvedUserId = orderRecord?.user || orderRecord?.user_uid || guestUserId;
+        clearCartAndRedirect(createdOrderId, resolvedUserId);
       } catch (fallbackErr: any) {
         console.error('Order save error:', fallbackErr);
         const apiMsg = fallbackErr?.data?.message || (err as any)?.message || 'Order creation failed. Please contact support@skinofkorea.co.uk.';

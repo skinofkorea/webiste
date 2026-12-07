@@ -84,6 +84,8 @@ const HomePage: React.FC = () => {
   const [activeDiscoveryTab, setActiveDiscoveryTab] = useState('steals');
   const [activeDiscoveryHeadline, setActiveDiscoveryHeadline] = useState(0);
   const discoveryCarousel = useRef<HTMLDivElement>(null);
+  const heroCarouselRef = useRef<HTMLDivElement>(null);
+  const heroInteractionRef = useRef<number>(0);
   const heroSlides = [
     { src: '/images/home-hero/l1.webp', alt: 'Skin of Korea - Authentic Korean Skincare Glow' },
     { src: '/images/home-hero/l2.webp', alt: 'Skin of Korea - Black Friday Korean Skincare Glow Sale' },
@@ -243,10 +245,41 @@ const HomePage: React.FC = () => {
   }, [activeDiscoveryTab, products]);
   useEffect(() => {
     const intervalId = window.setInterval(() => {
-      setActiveHeroSlide((currentSlide) => (currentSlide + 1) % heroSlides.length);
-    }, 3000);
+      if (Date.now() - heroInteractionRef.current < 5000) return;
+      const container = heroCarouselRef.current;
+      if (!container || container.clientWidth === 0) return;
+      const current = Math.round(container.scrollLeft / container.clientWidth);
+      const next = (current + 1) % heroSlides.length;
+      setActiveHeroSlide(next);
+      container.scrollTo({
+        left: next * container.clientWidth,
+        behavior: 'smooth',
+      });
+    }, 4000);
     return () => window.clearInterval(intervalId);
   }, [heroSlides.length]);
+
+  const scrollToHeroSlide = (index: number) => {
+    const container = heroCarouselRef.current;
+    const boundedIndex = (index + heroSlides.length) % heroSlides.length;
+    heroInteractionRef.current = Date.now();
+    setActiveHeroSlide(boundedIndex);
+    if (container) {
+      container.scrollTo({
+        left: boundedIndex * container.clientWidth,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  const handleHeroScroll = () => {
+    const container = heroCarouselRef.current;
+    if (!container || container.clientWidth === 0) return;
+    const nextIndex = Math.round(container.scrollLeft / container.clientWidth);
+    if (nextIndex >= 0 && nextIndex < heroSlides.length && nextIndex !== activeHeroSlide) {
+      setActiveHeroSlide(nextIndex);
+    }
+  };
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -272,40 +305,67 @@ const HomePage: React.FC = () => {
 
   return (
     <main className="skinofkorea-page skinofkorea-home bg-white">
-      <section aria-label="Featured skincare campaigns" className="relative w-full overflow-hidden bg-neutral-100">
-        <div className="relative aspect-[2.25/1] w-full">
+      <section aria-label="Featured skincare campaigns" className="group relative w-full overflow-hidden bg-neutral-100">
+        <div
+          ref={heroCarouselRef}
+          onScroll={handleHeroScroll}
+          onTouchStart={() => {
+            heroInteractionRef.current = Date.now();
+          }}
+          onPointerDown={() => {
+            heroInteractionRef.current = Date.now();
+          }}
+          className="scrollbar-hide flex w-full snap-x snap-mandatory overflow-x-auto scroll-smooth"
+        >
           {heroSlides.map((slide, index) => (
             <Link
               key={slide.src}
               to="/products"
-              tabIndex={index === activeHeroSlide ? 0 : -1}
-              aria-hidden={index !== activeHeroSlide}
-              className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ${
-                index === activeHeroSlide ? 'z-[1] opacity-100' : 'pointer-events-none opacity-0'
-              }`}
+              className="relative flex aspect-[2.25/1] w-full shrink-0 snap-start snap-always items-center justify-center"
             >
               <img
                 src={slide.src}
                 alt={slide.alt}
-                className="h-full w-full object-contain"
+                draggable={false}
+                className="h-full w-full select-none object-contain"
                 loading={index === 0 ? 'eager' : 'lazy'}
                 fetchPriority={index === 0 ? 'high' : 'auto'}
               />
             </Link>
           ))}
         </div>
-        <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-2 sm:bottom-5">
+        <button
+          type="button"
+          aria-label="Previous campaign"
+          onClick={() => scrollToHeroSlide(activeHeroSlide - 1)}
+          className="absolute left-3 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-neutral-900 shadow-sm backdrop-blur-xs transition hover:bg-white sm:flex"
+        >
+          <FaChevronLeft className="text-xs" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Next campaign"
+          onClick={() => scrollToHeroSlide(activeHeroSlide + 1)}
+          className="absolute right-3 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-neutral-900 shadow-sm backdrop-blur-xs transition hover:bg-white sm:flex"
+        >
+          <FaChevronRight className="text-xs" aria-hidden="true" />
+        </button>
+        <div className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-5 sm:gap-2">
           {heroSlides.map((slide, index) => (
             <button
               key={slide.src}
               type="button"
               aria-label={`Show campaign ${index + 1}`}
               aria-current={index === activeHeroSlide}
-              onClick={() => setActiveHeroSlide(index)}
-              className={`h-2.5 rounded-full border border-white transition-all ${
-                index === activeHeroSlide ? 'w-7 bg-neutral-950' : 'w-2.5 bg-white/80 hover:bg-white'
-              }`}
-            />
+              onClick={() => scrollToHeroSlide(index)}
+              className="flex items-center justify-center p-1 cursor-pointer"
+            >
+              <span
+                className={`block h-2.5 rounded-full border border-white transition-all ${
+                  index === activeHeroSlide ? 'w-7 bg-neutral-950' : 'w-2.5 bg-white/80 hover:bg-white'
+                }`}
+              />
+            </button>
           ))}
         </div>
       </section>

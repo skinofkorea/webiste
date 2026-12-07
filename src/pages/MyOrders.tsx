@@ -120,11 +120,42 @@ const MyOrders: React.FC = () => {
     }
     try {
       setIsLoading(true);
+      // Try fetching by userId first
       const res = await fetch(`/api/v1/orders/my?userId=${encodeURIComponent(userId)}`);
       const data = await res.json();
-      if (data.success && Array.isArray(data.orders)) {
+      if (data.success && Array.isArray(data.orders) && data.orders.length > 0) {
         setOrders(data.orders);
+        return;
       }
+
+      // Fallback: if userId is a UUID, also try querying by phone from localStorage shippingInfo
+      try {
+        const storedShipping = localStorage.getItem('shippingInfo');
+        if (storedShipping) {
+          const shipping = JSON.parse(storedShipping);
+          const phone = shipping?.phone?.trim();
+          const email = shipping?.email?.trim();
+          if (phone) {
+            const phoneRes = await fetch(`/api/v1/orders/my?phone=${encodeURIComponent(phone)}`);
+            const phoneData = await phoneRes.json();
+            if (phoneData.success && Array.isArray(phoneData.orders) && phoneData.orders.length > 0) {
+              setOrders(phoneData.orders);
+              return;
+            }
+          }
+          if (email) {
+            const emailRes = await fetch(`/api/v1/orders/my?email=${encodeURIComponent(email)}`);
+            const emailData = await emailRes.json();
+            if (emailData.success && Array.isArray(emailData.orders) && emailData.orders.length > 0) {
+              setOrders(emailData.orders);
+              return;
+            }
+          }
+        }
+      } catch {}
+
+      // No orders found through any method
+      setOrders([]);
     } catch (err) {
       console.error('Failed to fetch orders:', err);
     } finally {
