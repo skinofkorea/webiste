@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { FaArrowRight, FaLock, FaShieldHalved, FaUserCheck } from 'react-icons/fa6';
 import BackButton from '../components/common/BackBtn';
+import CheckoutProgressHeader from '../components/checkout/CheckoutProgressHeader';
 import { saveShippingInfo } from '../redux/reducers/cart.reducer';
 import { userExists, userNotExists } from '../redux/reducers/user.reducer';
 import { RootState } from '../redux/store';
@@ -162,6 +163,8 @@ const CheckoutAuth: React.FC = () => {
             <FaLock className="text-[10px]" /> Secure Checkout
           </span>
         </div>
+
+        <CheckoutProgressHeader currentStep="details" maxWidthClass="max-w-lg" />
 
         <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs overflow-hidden">
           {/* Brand Header */}

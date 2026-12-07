@@ -1,6 +1,7 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import BackButton from '../components/common/BackBtn';
+import CheckoutProgressHeader from '../components/checkout/CheckoutProgressHeader';
 import { useOrderDetailsQuery } from '../redux/api/order.api';
 import { usePageSEO } from '../hooks/usePageSEO';
 import { formatStorePrice } from '../data/storefront';
@@ -8,6 +9,8 @@ import { optimizeProductImageUrl } from '../utils/cloudinaryOptimize';
 
 const OrderDetails: React.FC = () => {
     const { id } = useParams<{ id: string }>();
+    const [searchParams] = useSearchParams();
+    const isPaymentSuccess = searchParams.get('payment') === 'success';
     usePageSEO({
         title: `Order #${id || ''} | Skin of Korea`,
         description: 'View order details and status.',
@@ -32,6 +35,10 @@ const OrderDetails: React.FC = () => {
         return (
             <div className="flex flex-col items-center justify-center min-h-[60vh] bg-[#FAFAFA] p-4 text-center">
                 <BackButton fallback="/my-orders" />
+
+                {isPaymentSuccess && (
+                    <CheckoutProgressHeader currentStep="confirmation" maxWidthClass="max-w-4xl" />
+                )}
                 <p className="text-4xl mb-3">📄</p>
                 <h2 className="text-xl font-sans font-semibold text-[#111111] mb-2">Order Not Found</h2>
                 <p className="text-xs text-neutral-500 max-w-sm mb-4">Could not find order details for ID: {id}</p>
@@ -60,6 +67,10 @@ const OrderDetails: React.FC = () => {
         <div className="min-h-screen bg-[#FAFAFA] py-6 sm:py-10 px-4">
             <div className="max-w-4xl mx-auto space-y-6">
                 <BackButton fallback="/my-orders" />
+
+                {isPaymentSuccess && (
+                    <CheckoutProgressHeader currentStep="confirmation" maxWidthClass="max-w-4xl" />
+                )}
 
                 <div className="bg-white rounded-2xl p-5 sm:p-8 shadow-xs border border-neutral-200 space-y-6">
                     {/* Header Banner */}

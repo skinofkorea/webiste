@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import RevolutCheckout from '@revolut/checkout';
 import BackButton from '../components/common/BackBtn';
+import CheckoutProgressHeader from '../components/checkout/CheckoutProgressHeader';
 import { useNewOrderMutation } from '../redux/api/order.api';
 import { calculatePrice, resetCart, computeCartTotals } from '../redux/reducers/cart.reducer';
 import { RootState } from '../redux/store';
@@ -419,6 +420,8 @@ const CheckoutForm: React.FC = () => {
       <div className="w-full max-w-xl mb-4">
         <BackButton fallback="/shipping" />
       </div>
+
+      <CheckoutProgressHeader currentStep="payment" maxWidthClass="max-w-xl" />
 
       <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-xs border border-neutral-200 max-w-xl w-full">
         {/* Merchant Branding Header */}

@@ -5,6 +5,7 @@ import { saveShippingInfo, calculatePrice } from '../redux/reducers/cart.reducer
 import { RootState } from '../redux/store';
 import { notify } from '../utils/util';
 import BackButton from '../components/common/BackBtn';
+import CheckoutProgressHeader from '../components/checkout/CheckoutProgressHeader';
 import { FaTruck, FaShieldAlt } from 'react-icons/fa';
 import { usePageSEO } from '../hooks/usePageSEO';
 
@@ -93,6 +94,10 @@ const Shipping: React.FC = () => {
         <div className="min-h-screen bg-[#FAFAFA] py-8 px-4">
             <div className="max-w-2xl mx-auto">
                 <BackButton />
+
+                <div className="mt-4">
+                    <CheckoutProgressHeader currentStep="delivery" maxWidthClass="max-w-2xl" />
+                </div>
 
                 {/* Page Header */}
                 <div className="text-center mb-6">
